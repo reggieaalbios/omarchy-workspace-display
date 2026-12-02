@@ -9,7 +9,6 @@ import qs.Ui
 PopupWindow {
   id: root
   required property Item anchorItem
-  property bool open: false
   property int padding: Style.spacing.popupPadding
   property int gap: Style.space(6)
   property int contentWidth: Style.space(244)
@@ -18,10 +17,8 @@ PopupWindow {
   property color outlineColor: Color.accent
   property string fontFamily: Style.font.family
   property int fontPixelSize: Style.font.caption
-  signal dismissed()
-
   default property alias contentItem: contentHolder.children
-  visible: root.open
+  visible: false
   // This is an interactive popup, not a passive overlay. Give it focus so
   // clicking back into any other surface creates a reliable dismissal event.
   grabFocus: true
@@ -29,14 +26,14 @@ PopupWindow {
   implicitWidth: root.contentWidth + root.padding * 2
   implicitHeight: root.contentHeight + root.padding * 2
 
-  function close() { root.dismissed() }
+  function close() { root.visible = false }
 
   Connections {
     target: root._backingWindow
     function onActiveChanged() {
       // A click outside the picker transfers focus to its owner (or another
       // window). That is the native equivalent of popup blur and must close it.
-      if (root.open && !root._backingWindow.active) root.close()
+      if (root.visible && !root._backingWindow.active) root.close()
     }
   }
   function positionInWindow(item, offsetX, offsetY) {

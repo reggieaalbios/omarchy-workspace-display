@@ -359,10 +359,14 @@ test('workspace name input stays quiet until keyboard or text focus reaches it',
   assert.match(row, /id: nameField[\s\S]*borderSpec: \(nameField\.activeFocus \|\| nameField\.hasCursor\)[\s\S]*Border\.none\(\)/)
 })
 
-test('colour picker closes when its popup loses focus', () => {
+test('colour picker toggle follows native popup visibility after dismissal', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'Workspaces.qml'), 'utf8')
   const pickerPopup = fs.readFileSync(path.join(__dirname, '..', 'ColourPickerPopup.qml'), 'utf8')
   assert.match(pickerPopup, /grabFocus: true/)
-  assert.match(pickerPopup, /target: root\._backingWindow[\s\S]*onActiveChanged[\s\S]*root\.open && !root\._backingWindow\.active[\s\S]*root\.close\(\)/)
+  assert.match(pickerPopup, /function close\(\) \{ root\.visible = false \}/)
+  assert.match(pickerPopup, /target: root\._backingWindow[\s\S]*onActiveChanged[\s\S]*root\.visible && !root\._backingWindow\.active[\s\S]*root\.close\(\)/)
+  assert.match(source, /readonly property bool editorPickerOpen: editorPickerPopup\.visible/)
+  assert.match(source, /onPickerRequested: root\.editorPickerOpen \? root\.closePicker\(\) : root\.showPicker\(\)/)
 })
 
 test('launch layout rows use two-line content with centered icon actions', () => {

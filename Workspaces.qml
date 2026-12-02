@@ -20,7 +20,7 @@ BarWidget {
   property var scratchpadMetadata: ({})
   property int revision: 0
   property bool editorOpen: false
-  property bool editorPickerOpen: false
+  readonly property bool editorPickerOpen: editorPickerPopup.visible
   property string editorPage: "workspace"
   property string editedTargetKey: "1"
   property string editorPreviewColor: ""
@@ -266,7 +266,7 @@ BarWidget {
     }
     root.editedTargetKey = String(key)
     root.editorPage = "layout"
-    root.editorPickerOpen = false
+    editorPickerPopup.close()
     layoutEditor.reset(template)
   }
   function closeTemplateEditor() { root.editorPage = "workspace" }
@@ -679,7 +679,7 @@ BarWidget {
     if (!root.validTarget(key)) return
     root.editedTargetKey = String(key)
     root.editorPreviewColor = root.colorFor(key)
-    root.editorPickerOpen = false
+    editorPickerPopup.close()
     root.editorPage = "workspace"
     root.menuAnchor = anchor || root
     root.editorOpen = true
@@ -696,7 +696,7 @@ BarWidget {
     root.openEditor(key, anchor)
   }
   function open() { root.openEditor(root.scratchpadOpen ? root.scratchpadKey : (root.validId(root.activeId) ? String(root.activeId) : "1"), root) }
-  function close() { root.editorPickerOpen = false; root.editorOpen = false; root.editorPage = "workspace" }
+  function close() { editorPickerPopup.close(); root.editorOpen = false; root.editorPage = "workspace" }
   function toggle() { root.editorOpen ? root.close() : root.open() }
   function openPicker(id) {
     root.openEditor(id, root)
@@ -705,7 +705,7 @@ BarWidget {
   function showPicker() {
     root.editorPreviewColor = root.colorFor(root.editedTargetKey)
     editorPicker.reset(root.editorPreviewColor || String(Color.accent))
-    root.editorPickerOpen = true
+    editorPickerPopup.visible = true
     editorPicker.forceActiveFocus()
   }
   function closePicker() {
@@ -927,14 +927,12 @@ BarWidget {
   ColourPickerPopup {
       id: editorPickerPopup
       anchorItem: workspaceEditor.colorSwatch
-      open: root.editorPickerOpen
       contentWidth: Style.space(244)
       contentHeight: editorPicker.implicitHeight
       surfaceColor: root.background
       outlineColor: Color.accent
       fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
       fontPixelSize: Style.font.caption
-      onDismissed: root.editorPickerOpen = false
       ColourPicker {
       id: editorPicker
       anchors.fill: parent
