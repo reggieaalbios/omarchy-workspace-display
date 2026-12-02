@@ -11,7 +11,7 @@ enforce window geometry afterward.
 
 See the [changelog](CHANGELOG.md) for changes by release.
 
-![Workspace Display layout and login auto-launch controls](preview.png)
+![Workspace bar with the focused window outlined, Scratchpad auto-launch settings, and the Dwindle layout editor](preview.png)
 
 ## Install
 
