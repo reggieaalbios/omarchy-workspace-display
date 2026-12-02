@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls as QQC
 import qs.Commons
 import qs.Ui
 
@@ -158,7 +158,7 @@ Item {
         }
       }
 
-      Popup {
+      QQC.Popup {
         id: popup
         x: 0
         y: trigger.height + Style.spacing.xxs
@@ -171,6 +171,7 @@ Item {
         topPadding: Border.top(root.popupBorderSpec) + Style.spacing.hairline
         bottomPadding: Border.bottom(root.popupBorderSpec) + Style.spacing.hairline
         focus: true
+        closePolicy: QQC.Popup.CloseOnEscape | QQC.Popup.CloseOnPressOutsideParent
 
         background: BorderSurface {
           color: root.background
