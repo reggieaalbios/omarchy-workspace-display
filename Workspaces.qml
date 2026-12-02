@@ -209,12 +209,28 @@ BarWidget {
     for (var i = 0; i < values.length; i++) if (String(values[i].name || "") === root.scratchpadName) return values[i]
     return null
   }
-  readonly property bool scratchpadVisible: root.showScratchpad && root.hasWindows(root.scratchpadWorkspace)
+  readonly property bool scratchpadVisible: root.showScratchpad
+    && (root.hasWindows(root.scratchpadWorkspace) || root.scratchpadDrops.length > 0)
   readonly property bool scratchpadOpen: {
     var _ = root.revision, ipc = root.hyprMonitor ? root.hyprMonitor.lastIpcObject : null
     var special = ipc ? ipc.specialWorkspace : null
     return !!special && String(special.name || "") === root.scratchpadName
   }
+  readonly property var scratchpadDrops: {
+    var monitor = root.hyprMonitor
+    var workspace = monitor ? monitor.activeWorkspace : null
+    if (!root.showScratchpad || !root.scratchpadOpen || !workspace || !root.validId(workspace.id)) return []
+
+    // Pinned dropdowns belong to the desktop in Hyprland even when drawn above Scratchpad.
+    return root.workspaceWindows(workspace).filter(function(window) {
+      var ipc = window.lastIpcObject
+      return root.isDropMode(ipc) && ipc.mapped && !ipc.hidden && ipc.pinned
+        && ipc.monitor === monitor.id && root.windowAddress(window) !== ""
+    })
+  }
+  readonly property var scratchpadDropAddresses: new Set(root.scratchpadDrops.map(function(window) {
+    return root.windowAddress(window)
+  }))
   readonly property var visibleIds: {
     var _ = root.revision, ids = [1, 2, 3, 4, 5], candidates = root.runtimeIds.concat(root.metadataIds())
     if (root.validId(root.activeId)) candidates.push(root.activeId)
@@ -342,6 +358,27 @@ BarWidget {
     var address = String(t && (t.address || (t.lastIpcObject && t.lastIpcObject.address)) || "").trim()
     if (!address) return ""
     return "0x" + address.replace(/^0x/i, "")
+  }
+  function workspaceWindows(workspace) {
+    return workspace && workspace.toplevels ? Array.from(workspace.toplevels.values) : []
+  }
+  function isDropMode(ipc) {
+    return !!(ipc && ipc.tags && (ipc.tags.includes("omarchy-dropmode") || ipc.tags.includes("omarchy-dropmode*")))
+  }
+  function displayedWindows(workspace, special) {
+    var windows = root.workspaceWindows(workspace).filter(function(window) {
+      var ipc = window.lastIpcObject
+      if (!special && root.scratchpadDropAddresses.has(root.windowAddress(window))) return false
+      if (!root.isDropMode(ipc)) return true
+      // A native fullscreen dropdown on closed Scratchpad can still be mapped.
+      return ipc.mapped && !ipc.hidden && (!special || root.scratchpadOpen)
+    })
+    if (!special) return windows
+
+    var addresses = new Set(windows.map(function(window) { return root.windowAddress(window) }))
+    return windows.concat(root.scratchpadDrops.filter(function(window) {
+      return !addresses.has(root.windowAddress(window))
+    }))
   }
   function windowMatchesApp(t, appId) {
     var entry = root.desktopEntry(appId)
@@ -716,8 +753,11 @@ BarWidget {
       if (["openwindow", "closewindow", "movewindow", "windowtitle", "activewindow", "urgent"].indexOf(event.name) !== -1) {
         Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels()
       }
+      if (["fullscreen", "pin", "workspace"].indexOf(event.name) !== -1) {
+        Hyprland.refreshToplevels()
+      }
       if (["activespecial", "activespecialv2"].indexOf(event.name) !== -1) {
-        Hyprland.refreshWorkspaces(); Hyprland.refreshMonitors()
+        Hyprland.refreshWorkspaces(); Hyprland.refreshMonitors(); Hyprland.refreshToplevels()
       }
     }
   }
@@ -759,7 +799,7 @@ BarWidget {
     readonly property bool special: root.isScratchpadTarget(workspaceKey)
     readonly property bool active: special ? root.scratchpadOpen : !root.scratchpadOpen && Number(workspaceKey) === root.activeId
     readonly property var workspace: root.workspaceForTarget(workspaceKey)
-    readonly property var displayedWindows: workspace && workspace.toplevels ? workspace.toplevels.values : []
+    readonly property var displayedWindows: root.displayedWindows(workspace, special)
     readonly property bool occupied: displayedWindows.length > 0
     readonly property string displayStyle: root.styleFor(workspaceKey)
     readonly property string fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
