@@ -25,7 +25,6 @@ BarWidget {
   property string editedTargetKey: "1"
   property string editorPreviewColor: ""
   property var menuAnchor: null
-  property string focusedAddress: ""
   property bool launchActive: false
   property bool loginQueueActive: false
   property bool loginClaimAttempted: false
@@ -151,15 +150,6 @@ BarWidget {
     onFileChanged: reload()
   }
 
-  Process {
-    id: activeWindowProcess
-    command: ["hyprctl", "-j", "activewindow"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: { try { root.focusedAddress = String(JSON.parse(text || "{}").address || "") } catch (e) { root.focusedAddress = "" } }
-    }
-  }
-
   // mkdir is the atomic once-per-compositor-session claim.  The directory is
   // namespaced by HYPRLAND_INSTANCE_SIGNATURE under the user runtime dir, so a
   // shell rescan/restart cannot replay the queue while a new Hyprland session
@@ -204,6 +194,8 @@ BarWidget {
     return out
   }
   readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0
+  property string focusedWindowAddress: ""
+  property bool receivedWindowFocusEvent: false
   readonly property var barWindow: root.QsWindow ? root.QsWindow.window : null
   readonly property string screenName: barWindow && barWindow.screen ? String(barWindow.screen.name || "") : ""
   readonly property var hyprMonitor: {
@@ -245,7 +237,6 @@ BarWidget {
       root.windowInitialTitle(t).toLowerCase()
     )
   }
-  function isFocused(t) { var a = String(t && (t.address || (t.lastIpcObject && t.lastIpcObject.address)) || ""); return a !== "" && a === root.focusedAddress }
   function previewFor(key) {
     var ws = root.workspaceForTarget(key), icons = ws && ws.toplevels ? ws.toplevels.values : []
     var style = root.styleFor(key), label = style === "workspace-name" ? root.displayNameFor(key) : root.targetFallbackLabel(key)
@@ -717,17 +708,35 @@ BarWidget {
   Connections {
     target: Hyprland
     function onRawEvent(event) {
+      if (event.name === "activewindowv2") {
+        root.receivedWindowFocusEvent = true
+        root.focusedWindowAddress = root.windowAddress({ address: event.data })
+      }
       root.revision++
       if (["openwindow", "closewindow", "movewindow", "windowtitle", "activewindow", "urgent"].indexOf(event.name) !== -1) {
-        Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels(); if (!activeWindowProcess.running) activeWindowProcess.running = true
+        Hyprland.refreshWorkspaces(); Hyprland.refreshToplevels()
       }
       if (["activespecial", "activespecialv2"].indexOf(event.name) !== -1) {
         Hyprland.refreshWorkspaces(); Hyprland.refreshMonitors()
       }
     }
   }
-  Component.onCompleted: { if (!activeWindowProcess.running) activeWindowProcess.running = true }
 
+  // Hyprland does not replay the current window's focus event to new listeners.
+  Process {
+    command: ["hyprctl", "-j", "activewindow"]
+    running: true
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (root.receivedWindowFocusEvent) return
+        try {
+          root.focusedWindowAddress = root.windowAddress(JSON.parse(text))
+        } catch (error) {
+          root.focusedWindowAddress = ""
+        }
+      }
+    }
+  }
   // The module id itself belongs to Omarchy's bar-level summon/hide route,
   // which has no argument payload for a bar widget.  Keep the parameterized
   // workspace editor on its own target.
@@ -824,18 +833,77 @@ BarWidget {
           id: windowIcon
           required property var modelData
 
+          readonly property bool focused: root.hyprMonitor !== null && root.hyprMonitor === Hyprland.focusedMonitor
+            && root.focusedWindowAddress !== "" && root.focusedWindowAddress === root.windowAddress(modelData)
           width: Style.bar.iconCanvas
           height: chipContent.height
+
+          Loader {
+            id: contour
+            readonly property int padding: 3
+            readonly property int samplesPerPixel: 4
+            active: windowIcon.focused
+            x: -padding
+            y: -padding
+            width: (windowIcon.width + 2 * padding) * samplesPerPixel
+            height: (windowIcon.height + 2 * padding) * samplesPerPixel
+            scale: 1 / samplesPerPixel
+            transformOrigin: Item.TopLeft
+            sourceComponent: Canvas {
+              property bool hasPainted: false
+              readonly property color edgeColor: chip.relativeLuminance(Qt.tint(root.background, cell.color)) > 0.179
+                ? "#000000" : "#ffffff"
+              readonly property color lineColor: edgeColor.r < 0.5 ? "#ffffff" : "#111111"
+              readonly property var paintInputs: [glyph.text, glyph.fontFamily, glyph.renderedFontSize,
+                glyph.paintedScale, glyph.ink, glyph.baselineY, glyph.color, edgeColor, lineColor]
+              antialiasing: true
+              smooth: true
+              // Average the oversampled stroke when scaling it to the bar.
+              layer.enabled: true
+              layer.mipmap: true
+              layer.smooth: true
+              onPaintInputsChanged: requestPaint()
+              onAvailableChanged: if (available) requestPaint()
+              onPainted: hasPainted = true
+
+              onPaint: {
+                const ctx = getContext("2d")
+                if (!ctx || glyph.paintedScale <= 0) return
+                const scale = glyph.paintedScale
+                const originX = contour.padding + glyph.width / 2
+                  - (glyph.ink.x + glyph.tightWidth / 2) * scale
+                const baseline = contour.padding + glyph.baselineY
+                ctx.reset()
+                ctx.clearRect(0, 0, width, height)
+                ctx.scale(contour.samplesPerPixel, contour.samplesPerPixel)
+                ctx.translate(originX, baseline)
+                ctx.scale(scale, scale)
+                ctx.font = glyph.renderedFontSize + 'px "' + glyph.fontFamily.replace(/"/g, "") + '"'
+                ctx.textBaseline = "alphabetic"
+                ctx.lineJoin = "round"
+
+                // Stroke the vector glyph. Lower each stroke slightly to weight its bottom edge.
+                ctx.strokeStyle = edgeColor
+                ctx.lineWidth = 2.5 / scale
+                ctx.strokeText(glyph.text, 0, 0.65 / scale)
+                ctx.strokeStyle = lineColor
+                ctx.lineWidth = 1.15 / scale
+                ctx.strokeText(glyph.text, 0, 0.3 / scale)
+                ctx.fillStyle = glyph.color
+                ctx.fillText(glyph.text, 0, 0)
+              }
+            }
+          }
 
           OpticalGlyph {
             id: glyph
             anchors.fill: parent
+            visible: !contour.item || !contour.item.hasPainted
             fontFamily: chip.fontFamily
             fontSize: Style.bar.iconFont
             paintedSize: Math.min(Style.bar.iconCanvas, Style.bar.iconSize + Style.space(2))
             text: root.iconFor(windowIcon.modelData)
-            color: chip.special && root.isFocused(windowIcon.modelData) ? Color.accent
-              : chip.active ? chip.focusInk
+            color: chip.active ? chip.focusInk
               : chip.customColor ? chip.focusColor : chip.darkBar ? Qt.lighter(Color.accent, 1.35) : Qt.darker(Color.accent, 1.35)
           }
         }
