@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Row {
@@ -38,8 +39,8 @@ Row {
       hasCursor: root.cursorActive && root.cursorIndex === index
       current: root.value === modelData.key
       bordered: true
-      foreground: Color.foreground
-      accent: Color.accent
+      foreground: Commons.Color.foreground
+      accent: Commons.Color.accent
       Text {
         id: label
         anchors.centerIn: parent
@@ -47,7 +48,7 @@ Row {
         width: parent.width - Style.space(10)
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
-        color: parent.current ? Color.accent : Color.foreground
+        color: parent.current ? Commons.Color.accent : Commons.Color.foreground
         font.family: root.fontFamily
         font.pixelSize: root.labelFontSize
       }

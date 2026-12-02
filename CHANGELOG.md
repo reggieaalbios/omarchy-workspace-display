@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- Theme colours use the Omarchy palette on Qt 6.12.
 - Scratchpad settings can open from the Scratchpad tile. Keyboard shortcuts
   anchor the editor to the requested tile when it is visible, matching
   right-click.

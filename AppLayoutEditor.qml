@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "LayoutModel.js" as LayoutModel
 
@@ -169,7 +170,7 @@ Column {
     visible: root.errorText !== ""
     width: parent.width
     text: root.errorText
-    color: Color.urgent
+    color: Commons.Color.urgent
     wrapMode: Text.WordWrap
     font.family: root.fontFamily
     font.pixelSize: Style.font.caption

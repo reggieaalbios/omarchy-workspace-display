@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Column {
@@ -99,7 +100,7 @@ Column {
       anchors.fill: parent
       color: Qt.hsva(root.hue, 1, 1, 1)
       border.width: Math.max(1, Style.space(1))
-      border.color: Color.accent
+      border.color: Commons.Color.accent
       Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -138,7 +139,7 @@ Column {
     Rectangle {
       anchors.fill: parent
       border.width: Math.max(1, Style.space(1))
-      border.color: Color.accent
+      border.color: Commons.Color.accent
       gradient: Gradient {
         orientation: Gradient.Horizontal
         GradientStop { position: 0.00; color: "#ff0000" }
@@ -150,7 +151,7 @@ Column {
         GradientStop { position: 1; color: "#ff0000" }
       }
     }
-    Rectangle { width: Style.space(5); height: parent.height + Style.space(4); x: root.hue * hueBar.width - width / 2; anchors.verticalCenter: parent.verticalCenter; color: "transparent"; border.width: 1; border.color: Color.foreground }
+    Rectangle { width: Style.space(5); height: parent.height + Style.space(4); x: root.hue * hueBar.width - width / 2; anchors.verticalCenter: parent.verticalCenter; color: "transparent"; border.width: 1; border.color: Commons.Color.foreground }
     MouseArea {
       anchors.fill: parent
       onPressed: function(mouse) { root.setHueFromPoint(mouse.x, width) }
@@ -165,7 +166,7 @@ Column {
     Text {
       id: hexLabel
       text: "hex"
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: root.fontFamily
       font.pixelSize: root.fontPixelSize
       anchors.verticalCenter: parent.verticalCenter
@@ -177,8 +178,8 @@ Column {
       text: root.pendingHex !== "" ? root.pendingHex : root.currentHex()
       font.family: root.fontFamily
       font.pixelSize: root.fontPixelSize
-      foreground: Color.foreground
-      accent: Color.accent
+      foreground: Commons.Color.foreground
+      accent: Commons.Color.accent
       onTextEdited: root.hexDirty = true
       onActiveFocusChanged: if (!activeFocus && root.hexDirty) root.commitHex(text)
       Keys.onPressed: function(event) {

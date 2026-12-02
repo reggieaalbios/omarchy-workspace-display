@@ -1,21 +1,22 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Rectangle {
   id: root
   required property var host
   property var items: []
-  readonly property color surfaceColor: root.host ? root.host.surfaceColor : Color.background
-  readonly property color foregroundColor: root.host ? root.host.foregroundColor : Color.foreground
+  readonly property color surfaceColor: root.host ? root.host.surfaceColor : Commons.Color.background
+  readonly property color foregroundColor: root.host ? root.host.foregroundColor : Commons.Color.foreground
   readonly property string fontFamily: root.host ? root.host.fontFamily : Style.font.family
   readonly property var appChoices: root.host ? root.host.appChoices : []
   readonly property int launcherInputHeight: Style.spacing.controlHeight
   readonly property int columnWidth: Style.space(280)
   color: "transparent"
   border.width: Math.max(1, Style.space(1))
-  border.color: Color.popups.border
+  border.color: Commons.Color.popups.border
 
   Flickable {
     id: scroller
@@ -43,7 +44,7 @@ Rectangle {
           height: columns.height
           color: root.surfaceColor
           border.width: Math.max(1, Style.space(1))
-          border.color: Color.popups.border
+          border.color: Commons.Color.popups.border
           readonly property bool compactLauncherHeader: launcherHeader.width < desktopFullButton.implicitWidth
             + commandFullButton.implicitWidth
             + removeButton.implicitWidth
@@ -132,7 +133,7 @@ Rectangle {
                 fontFamily: root.fontFamily
                 fontSize: Style.font.caption
                 foreground: root.foregroundColor
-                accent: Color.urgent
+                accent: Commons.Color.urgent
                 bordered: true
                 focusable: true
                 enabled: root.items.length > 1
@@ -229,7 +230,7 @@ Rectangle {
         height: columns.height
         color: root.surfaceColor
         border.width: Math.max(1, Style.space(1))
-        border.color: Color.popups.border
+        border.color: Commons.Color.popups.border
 
         Button {
           anchors.centerIn: parent

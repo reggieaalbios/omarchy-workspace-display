@@ -238,7 +238,7 @@ test('recursive layout nodes keep host bindings and safe theme fallbacks', () =>
   const source = fs.readFileSync(path.join(__dirname, '..', 'LayoutNode.qml'), 'utf8')
   assert.match(source, /property: "host"[\s\S]*value: root\.host/)
   assert.match(source, /property: "nodePath"[\s\S]*value: root\.nodePath/)
-  assert.match(source, /root\.host \? root\.host\.surfaceColor : Color\.background/)
+  assert.match(source, /root\.host \? root\.host\.surfaceColor : Commons\.Color\.background/)
   assert.doesNotMatch(source, /color: root\.host\.surfaceColor/)
 })
 
@@ -449,7 +449,7 @@ test('layout editor exposes separate Dwindle and Scrolling modes', () => {
   assert.match(scrolling, /root\.host\.moveScrollingItem/)
   assert.match(scrolling, /readonly property int columnWidth: Style\.space\(280\)/)
   assert.ok((scrolling.match(/width: root\.columnWidth/g) || []).length >= 2)
-  assert.match(scrolling, /id: addColumnCard[\s\S]*?border\.color: Color\.popups\.border[\s\S]*?anchors\.centerIn: parent[\s\S]*?text: "\+ Add column"/)
+  assert.match(scrolling, /id: addColumnCard[\s\S]*?border\.color: Commons\.Color\.popups\.border[\s\S]*?anchors\.centerIn: parent[\s\S]*?text: "\+ Add column"/)
 })
 
 test('scrolling column move controls are centered on both axes', () => {

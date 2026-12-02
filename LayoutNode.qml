@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Item {
@@ -9,8 +10,8 @@ Item {
   property var node: null
   property string nodePath: ""
   property int gap: Style.space(6)
-  readonly property color safeSurfaceColor: root.host ? root.host.surfaceColor : Color.background
-  readonly property color safeForegroundColor: root.host ? root.host.foregroundColor : Color.foreground
+  readonly property color safeSurfaceColor: root.host ? root.host.surfaceColor : Commons.Color.background
+  readonly property color safeForegroundColor: root.host ? root.host.foregroundColor : Commons.Color.foreground
   readonly property string safeFontFamily: root.host ? root.host.fontFamily : Style.font.family
   readonly property var safeAppChoices: root.host ? root.host.appChoices : []
   readonly property int launcherInputHeight: Style.spacing.controlHeight
@@ -42,7 +43,7 @@ Item {
     visible: !root.node || String(root.node.type) !== "split"
     color: root.safeSurfaceColor
     border.width: Math.max(1, Style.space(1))
-    border.color: Color.popups.border
+    border.color: Commons.Color.popups.border
     readonly property bool compactLauncherHeader: launcherHeader.width < desktopFullButton.implicitWidth
       + commandFullButton.implicitWidth
       + (removePaneButton.visible ? removePaneButton.implicitWidth : 0)
@@ -129,7 +130,7 @@ Item {
           fontFamily: root.safeFontFamily
           fontSize: Style.font.caption
           foreground: root.safeForegroundColor
-          accent: Color.urgent
+          accent: Commons.Color.urgent
           bordered: true
           focusable: true
           onClicked: if (root.host) root.host.removePane(root.nodePath)
@@ -270,7 +271,7 @@ Item {
       y: splitView.vertical ? firstLoader.height : 0
       width: splitView.vertical ? splitView.width : splitView.dividerSize
       height: splitView.vertical ? splitView.dividerSize : splitView.height
-      color: dividerMouse.containsMouse || dividerMouse.pressed ? Color.accent : Color.popups.border
+      color: dividerMouse.containsMouse || dividerMouse.pressed ? Commons.Color.accent : Commons.Color.popups.border
 
       MouseArea {
         id: dividerMouse

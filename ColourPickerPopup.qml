@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // A separate xdg popup anchored to the colour swatch. It deliberately does
@@ -13,8 +14,8 @@ PopupWindow {
   property int gap: Style.space(6)
   property int contentWidth: Style.space(244)
   property int contentHeight: Style.space(240)
-  property color surfaceColor: Color.background
-  property color outlineColor: Color.accent
+  property color surfaceColor: Commons.Color.background
+  property color outlineColor: Commons.Color.accent
   property string fontFamily: Style.font.family
   property int fontPixelSize: Style.font.caption
   default property alias contentItem: contentHolder.children

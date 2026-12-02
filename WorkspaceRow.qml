@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Column {
@@ -109,11 +110,11 @@ Column {
     font.weight: Font.DemiBold
   }
   PanelSeparator {
-    foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+    foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
   }
   PanelSectionHeader {
     text: "DISPLAY"
-    foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+    foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
     fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
   }
   Row {
@@ -132,11 +133,11 @@ Column {
     }
   }
   PanelSeparator {
-    foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+    foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
   }
   PanelSectionHeader {
     text: "NAME"
-    foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+    foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
     fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
   }
   Row {
@@ -192,7 +193,7 @@ Column {
         id: swatch
         anchors.fill: parent
         anchors.margins: Math.max(1, Style.space(2))
-        color: root.previewColor !== "" ? root.previewColor : Color.accent
+        color: root.previewColor !== "" ? root.previewColor : Commons.Color.accent
       }
       MouseArea {
         anchors.fill: parent
@@ -205,7 +206,7 @@ Column {
   }
 
   PanelSeparator {
-    foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+    foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
   }
   Column {
     width: parent.width
@@ -217,7 +218,7 @@ Column {
         text: "LAUNCH LAYOUTS"
         width: parent.width - addLayoutButton.width - parent.spacing
         anchors.verticalCenter: parent.verticalCenter
-        foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+        foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
         fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
       }
       Button {
@@ -233,7 +234,7 @@ Column {
 
     PanelSectionHeader {
       text: "AUTO-LAUNCH AT LOGIN"
-      foreground: root.host.bar ? root.host.bar.foreground : Color.foreground
+      foreground: root.host.bar ? root.host.bar.foreground : Commons.Color.foreground
       fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
     }
   }
@@ -272,7 +273,7 @@ Column {
       implicitHeight: Style.space(56)
       height: implicitHeight
       radius: Style.cornerRadius
-      color: Util.alpha(Color.foreground, 0.05)
+      color: Util.alpha(Commons.Color.foreground, 0.05)
       borderSpec: Border.none()
 
       Text {
@@ -332,8 +333,8 @@ Column {
           tooltipText: templateCard.deleteArmed ? "Confirm delete" : "Delete layout"
           fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
           fontSize: Style.font.title
-          foreground: templateCard.deleteArmed ? Color.urgent : root.host.foreground
-          hoverColor: Color.urgent
+          foreground: templateCard.deleteArmed ? Commons.Color.urgent : root.host.foreground
+          hoverColor: Commons.Color.urgent
           focusable: true
           hasCursor: root.cursorActive && root.focusSection === "template" && root.templateCursorIndex === templateCard.index && root.cursorColumn === 2
           onHovered: function(hovered) { if (hovered) root.setCursor("template", 2, templateCard.index) }
@@ -401,15 +402,15 @@ Column {
         height: Style.space(16)
         y: Math.round((templateCard.height - height) / 2)
         radius: Style.cornerRadius
-        color: Util.alpha(Color.accent, 0.16)
+        color: Util.alpha(Commons.Color.accent, 0.16)
         border.width: Math.max(1, Style.space(1))
-        border.color: Color.accent
+        border.color: Commons.Color.accent
 
         Text {
           id: autoBadgeText
           anchors.centerIn: parent
           text: "AUTO"
-          color: Color.accent
+          color: Commons.Color.accent
           font.family: root.host.bar ? root.host.bar.fontFamily : Style.font.family
           font.pixelSize: Style.font.caption
           font.bold: true
@@ -434,7 +435,7 @@ Column {
     visible: root.host.launchNotice !== ""
     width: parent.width
     text: root.host.launchNotice
-    color: root.host.launchNoticeIsError ? Color.urgent : Color.accent
+    color: root.host.launchNoticeIsError ? Commons.Color.urgent : Commons.Color.accent
     wrapMode: Text.WordWrap
     font.family: root.host.bar ? root.host.bar.fontFamily : Style.font.family
     font.pixelSize: Style.font.caption

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "IconRules.js" as IconRules
 import "LayoutModel.js" as LayoutModel
@@ -56,8 +57,8 @@ BarWidget {
   readonly property string scratchpadLabel: root.setting("scratchpadLabel", "S")
   readonly property string scratchpadKey: "scratchpad"
   readonly property string storePath: Quickshell.env("HOME") + "/.config/omarchy/workspace-manager.json"
-  readonly property color foreground: root.bar ? root.bar.barForeground : Color.foreground
-  readonly property color background: root.bar ? root.bar.background : Color.background
+  readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
+  readonly property color background: root.bar ? root.bar.background : Commons.Color.background
 
   function validId(id) { return Number.isInteger(id) && id > 0 }
   function cleanName(value) { return String(value === undefined || value === null ? "" : value).replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, 32) }
@@ -737,7 +738,7 @@ BarWidget {
   }
   function showPicker() {
     root.editorPreviewColor = root.colorFor(root.editedTargetKey)
-    editorPicker.reset(root.editorPreviewColor || String(Color.accent))
+    editorPicker.reset(root.editorPreviewColor || String(Commons.Color.accent))
     editorPickerPopup.visible = true
     editorPicker.forceActiveFocus()
   }
@@ -812,7 +813,7 @@ BarWidget {
     readonly property bool darkBar: (0.2126 * root.background.r + 0.7152 * root.background.g + 0.0722 * root.background.b) < 0.5
     readonly property color focusColor: customColor
       ? Qt.tint(customColor, Util.alpha(darkBar ? "#ffffff" : "#000000", 0.42))
-      : Color.accent
+      : Commons.Color.accent
     readonly property color focusInk: relativeLuminance(focusColor) > 0.179 ? "#000000" : "#ffffff"
     readonly property int cellInset: 4
 
@@ -949,7 +950,7 @@ BarWidget {
             paintedSize: Math.min(Style.bar.iconCanvas, Style.bar.iconSize + Style.space(2))
             text: root.iconFor(windowIcon.modelData)
             color: chip.active ? chip.focusInk
-              : chip.customColor ? chip.focusColor : chip.darkBar ? Qt.lighter(Color.accent, 1.35) : Qt.darker(Color.accent, 1.35)
+              : chip.customColor ? chip.focusColor : chip.darkBar ? Qt.lighter(Commons.Color.accent, 1.35) : Qt.darker(Commons.Color.accent, 1.35)
           }
         }
       }
@@ -1029,7 +1030,7 @@ BarWidget {
     id: editorPanel
     anchorItem: root.menuAnchor || root
     owner: editorPanelOwner; bar: root.bar; open: root.editorOpen; focusTarget: keyCatcher
-    borderSpec: Border.surfaceSpec("popups", "border", Color.popups.border, Math.max(1, Style.space(1)))
+    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Math.max(1, Style.space(1)))
     contentWidth: fittedContentWidth(Style.space(root.editorPage === "layout" ? 900 : 348))
     contentHeight: fittedContentHeight(
       root.editorPage === "layout" ? layoutEditor.implicitHeight : workspaceEditor.implicitHeight,
@@ -1099,13 +1100,13 @@ BarWidget {
       contentWidth: Style.space(244)
       contentHeight: editorPicker.implicitHeight
       surfaceColor: root.background
-      outlineColor: Color.accent
+      outlineColor: Commons.Color.accent
       fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
       fontPixelSize: Style.font.caption
       ColourPicker {
       id: editorPicker
       anchors.fill: parent
-      initialColor: root.editorPreviewColor || String(Color.accent)
+      initialColor: root.editorPreviewColor || String(Commons.Color.accent)
       fontFamily: editorPickerPopup.fontFamily
       fontPixelSize: editorPickerPopup.fontPixelSize
       onPreviewChanged: function(hex) { root.editorPreviewColor = hex }
