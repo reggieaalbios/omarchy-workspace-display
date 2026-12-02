@@ -9,6 +9,8 @@ It targets Omarchy Quattro with Hyprland and Quickshell. Saved layouts create
 an initial arrangement when their applications launch; they do not continuously
 enforce window geometry afterward.
 
+See the [changelog](CHANGELOG.md) for changes by release.
+
 ![Workspace Display layout and login auto-launch controls](preview.png)
 
 ## Install
