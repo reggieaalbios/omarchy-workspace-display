@@ -743,6 +743,119 @@ BarWidget {
     function launch(id: int, templateId: string): void { root.launchTemplate(String(id), templateId) }
   }
 
+  component WorkspaceChip: Item {
+    id: chip
+    required property string workspaceKey
+
+    readonly property bool special: root.isScratchpadTarget(workspaceKey)
+    readonly property bool active: special ? root.scratchpadOpen : !root.scratchpadOpen && Number(workspaceKey) === root.activeId
+    readonly property var workspace: root.workspaceForTarget(workspaceKey)
+    readonly property var displayedWindows: workspace && workspace.toplevels ? workspace.toplevels.values : []
+    readonly property bool occupied: displayedWindows.length > 0
+    readonly property string displayStyle: root.styleFor(workspaceKey)
+    readonly property string fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
+    readonly property string customColor: root.colorFor(workspaceKey)
+    readonly property bool darkBar: (0.2126 * root.background.r + 0.7152 * root.background.g + 0.0722 * root.background.b) < 0.5
+    readonly property color focusColor: customColor
+      ? Qt.tint(customColor, Util.alpha(darkBar ? "#ffffff" : "#000000", 0.42))
+      : Color.accent
+    readonly property color focusInk: relativeLuminance(focusColor) > 0.179 ? "#000000" : "#ffffff"
+    readonly property int cellInset: 4
+
+    function relativeLuminance(color) {
+      function linear(channel) {
+        return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    }
+
+    implicitWidth: Math.ceil(Math.max(root.vertical ? 0 : Style.spaceReal(34), chipContent.implicitWidth + Style.spaceReal(12)))
+    implicitHeight: root.barSize - Style.spaceReal(2)
+    Layout.fillWidth: root.vertical
+    Layout.alignment: Qt.AlignVCenter
+
+    Rectangle {
+      id: cell
+      width: Math.round(chip.width - (root.vertical ? chip.cellInset : 0))
+      // Preserve the tile size and clearance above the bar's bottom rule.
+      height: Math.round(chip.height - (root.vertical ? 0 : chip.cellInset + 1))
+      y: root.vertical ? 0 : Math.floor((chip.height - height) / 2)
+      color: chip.active ? chip.focusColor
+        : chip.customColor ? Qt.tint(root.background, Util.alpha(chip.focusColor, pointer.containsMouse ? 0.31 : 0.21))
+        : pointer.containsMouse ? Util.alpha(root.foreground, 0.10) : "transparent"
+      border.width: 1
+      border.color: chip.active ? chip.focusColor
+        : chip.customColor ? Qt.tint(root.background, Util.alpha(chip.focusColor, pointer.containsMouse ? 1 : 0.82))
+        : Util.alpha(root.foreground, pointer.containsMouse ? 0.70 : chip.occupied ? 0.44 : 0.30)
+    }
+
+    Row {
+      id: chipContent
+      anchors.centerIn: cell
+      anchors.alignWhenCentered: false
+      height: Style.bar.iconCanvas
+      spacing: Style.spaceReal(3)
+
+      Text {
+        id: chipLabel
+        textFormat: Text.PlainText
+        text: chip.displayStyle === "workspace-name" ? root.displayNameFor(chip.workspaceKey)
+          : (chip.special ? root.scratchpadLabel : chip.workspaceKey)
+        color: chip.active ? chip.focusInk
+          : chip.customColor ? chip.focusColor : Util.alpha(root.foreground, chip.occupied ? 0.85 : 0.60)
+        font.family: chip.fontFamily
+        font.bold: chip.active
+        font.pixelSize: Style.font.body
+        y: Math.round(chipContent.y + (chipContent.height - labelMetrics.tightBoundingRect.height) / 2
+          - baselineOffset - labelMetrics.tightBoundingRect.y) - chipContent.y
+        renderType: Text.NativeRendering
+      }
+
+      TextMetrics {
+        id: labelMetrics
+        font: chipLabel.font
+        text: chipLabel.text
+      }
+
+      Repeater {
+        model: chip.occupied && (chip.special ? chip.displayStyle !== "workspace-name" : chip.displayStyle === "app-icon")
+          ? chip.displayedWindows : []
+        Item {
+          id: windowIcon
+          required property var modelData
+
+          width: Style.bar.iconCanvas
+          height: chipContent.height
+
+          OpticalGlyph {
+            id: glyph
+            anchors.fill: parent
+            fontFamily: chip.fontFamily
+            fontSize: Style.bar.iconFont
+            paintedSize: Math.min(Style.bar.iconCanvas, Style.bar.iconSize + Style.space(2))
+            text: root.iconFor(windowIcon.modelData)
+            color: chip.special && root.isFocused(windowIcon.modelData) ? Color.accent
+              : chip.active ? chip.focusInk
+              : chip.customColor ? chip.focusColor : chip.darkBar ? Qt.lighter(Color.accent, 1.35) : Qt.darker(Color.accent, 1.35)
+          }
+        }
+      }
+    }
+
+    MouseArea {
+      id: pointer
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.openEditor(chip.workspaceKey, chip)
+        else if (chip.special) root.toggleScratchpad()
+        else root.focusWorkspace(Number(chip.workspaceKey))
+      }
+    }
+  }
+
   implicitWidth: root.vertical ? root.barSize : strip.implicitWidth + Style.spaceReal(8)
   implicitHeight: root.vertical ? strip.implicitHeight : root.barSize
   Item {
@@ -751,85 +864,26 @@ BarWidget {
     implicitWidth: row.implicitWidth + Style.spaceReal(8); implicitHeight: row.implicitHeight + Style.spaceReal(8)
     width: implicitWidth; height: implicitHeight
     GridLayout {
-      id: row; anchors.centerIn: parent
+      id: row
+      anchors.centerIn: parent
       width: implicitWidth; height: implicitHeight
       columns: root.vertical ? 1 : root.visibleIds.length + (root.scratchpadVisible ? 1 : 0)
       columnSpacing: Style.spaceReal(4)
       rowSpacing: Style.spaceReal(4)
+
       Repeater {
         model: root.visibleIds
-        BorderSurface {
+        WorkspaceChip {
           required property int modelData
-          readonly property int wsId: modelData
-          readonly property bool active: wsId === root.activeId
-          readonly property color workspaceColor: root.colorFor(wsId) || Color.accent
-          // Inherited from idan.workspace-names: the active tag carries a
-          // restrained tint, while inactive tags retain a quieter outline.
-          // The square shape remains intentional for this workspace strip.
-          opacity: active ? 1 : 0.78
-          color: active ? Util.alpha(workspaceColor, 0.18) : "transparent"
-          borderSpec: ({
-            color: Util.alpha(workspaceColor, active ? 0.45 : 0.28),
-            widths: { top: Math.max(1, Style.space(1)), right: Math.max(1, Style.space(1)), bottom: Math.max(1, Style.space(1)), left: Math.max(1, Style.space(1)) },
-            gradient: { colors: [], angle: 0, enabled: false }
-          })
-          implicitWidth: buttonContent.implicitWidth + Style.spaceReal(12); implicitHeight: root.barSize - Style.spaceReal(8)
-          Layout.fillWidth: root.vertical
-          Layout.alignment: Qt.AlignVCenter
-          Row { id: buttonContent; anchors.centerIn: parent; spacing: Style.spaceReal(3)
-            Text { text: root.styleFor(wsId) === "workspace-name" ? root.displayNameFor(wsId) : String(wsId); color: workspaceColor; font.family: root.bar ? root.bar.fontFamily : Style.font.family; font.pixelSize: Style.font.body }
-            Repeater { model: root.styleFor(wsId) === "app-icon" && root.workspaceById(wsId) ? root.workspaceById(wsId).toplevels.values : []
-              Text { required property var modelData; text: root.iconFor(modelData); color: workspaceColor; font.family: root.bar ? root.bar.fontFamily : Style.font.family; font.pixelSize: Style.font.body }
-            }
-          }
-          MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; cursorShape: Qt.PointingHandCursor; onClicked: function(mouse) { if (mouse.button === Qt.RightButton) root.openEditor(wsId, parent); else root.focusWorkspace(wsId) } }
+          workspaceKey: String(modelData)
         }
       }
-      Rectangle {
-        id: scratchpad
+
+      WorkspaceChip {
         visible: root.scratchpadVisible
-        readonly property color scratchpadColor: root.colorFor(root.scratchpadKey) || Color.accent
-        readonly property string scratchpadStyle: root.styleFor(root.scratchpadKey)
-        opacity: scratchpadOpen ? 1 : 0.78
-        color: scratchpadOpen ? Util.alpha(scratchpadColor, 0.18) : "transparent"
-        border.width: Math.max(1, Style.space(1))
-        border.color: Util.alpha(scratchpadColor, scratchpadOpen ? 0.45 : 0.28)
-        implicitWidth: scratchpadContent.implicitWidth + Style.spaceReal(12)
-        implicitHeight: root.barSize - Style.spaceReal(8)
-        Layout.fillWidth: root.vertical
-        Layout.alignment: Qt.AlignVCenter
-        Row {
-          id: scratchpadContent
-          anchors.centerIn: parent
-          spacing: Style.spaceReal(3)
-          Text {
-            text: scratchpad.scratchpadStyle === "workspace-name" ? root.displayNameFor(root.scratchpadKey) : root.targetFallbackLabel(root.scratchpadKey)
-            visible: text !== ""
-            color: scratchpad.scratchpadColor
-            font.family: root.bar ? root.bar.fontFamily : Style.font.family
-            font.pixelSize: Style.font.body
-          }
-          Repeater {
-            visible: scratchpad.scratchpadStyle !== "workspace-name"
-            model: root.scratchpadWorkspace && root.scratchpadWorkspace.toplevels ? root.scratchpadWorkspace.toplevels.values : []
-            Text {
-              required property var modelData
-              text: root.iconFor(modelData)
-              color: root.isFocused(modelData) ? Color.accent : scratchpad.scratchpadColor
-              font.family: root.bar ? root.bar.fontFamily : Style.font.family
-              font.pixelSize: Style.font.body
-            }
-          }
-        }
-        MouseArea {
-          anchors.fill: parent
-          acceptedButtons: Qt.LeftButton | Qt.RightButton
-          cursorShape: Qt.PointingHandCursor
-          onClicked: function(mouse) {
-            if (mouse.button === Qt.RightButton) root.openEditor(root.scratchpadKey, scratchpad)
-            else root.toggleScratchpad()
-          }
-        }
+        workspaceKey: root.scratchpadKey
+        Layout.leftMargin: root.vertical ? 0 : Style.spaceReal(6)
+        Layout.topMargin: root.vertical ? Style.spaceReal(4) : 0
       }
     }
   }
