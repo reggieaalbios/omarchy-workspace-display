@@ -305,12 +305,16 @@ test('workspace panel stays compact outside the layout editor', () => {
   assert.match(selector, /width: \(root\.width - root\.spacing \* 2\) \/ 3/)
 })
 
-test('workspace and Scratchpad IPC bindings toggle their exact editor target', () => {
+test('workspace and Scratchpad IPC bindings toggle and anchor to their exact editor target', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'Workspaces.qml'), 'utf8')
-  assert.match(source, /function toggleEditorFor\(key, anchor\)/)
+  assert.match(source, /function toggleEditorFor\(key\)/)
   assert.match(source, /root\.editorOpen && root\.editedTargetKey === key/)
-  assert.match(source, /function workspace\(id: int\): void \{ root\.toggleEditorFor\(String\(id\), root\) \}/)
-  assert.match(source, /function scratchpad\(\): void \{ root\.toggleEditorFor\(root\.scratchpadKey, root\) \}/)
+  assert.match(source, /function workspace\(id: int\): void \{ root\.toggleEditorFor\(String\(id\)\) \}/)
+  assert.match(source, /function scratchpad\(\): void \{ root\.toggleEditorFor\(root\.scratchpadKey\) \}/)
+  assert.match(source, /root\.menuAnchor = anchor \|\| root\.editorAnchorFor\(key\)/)
+  assert.match(source, /root\.scratchpadVisible \? scratchpadChip : root/)
+  assert.match(source, /root\.visibleIds\.indexOf\(Number\(key\)\)/)
+  assert.match(source, /workspaceChips\.itemAt\(index\) \|\| root/)
 })
 
 test('workspace auto-launch dropdown owns arrow keys while open', () => {

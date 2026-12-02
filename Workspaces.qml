@@ -703,31 +703,36 @@ BarWidget {
     var name = root.scratchpadName.indexOf("special:") === 0 ? root.scratchpadName.slice(8) : root.scratchpadName
     root.bar.run("hyprctl dispatch " + Util.shellQuote('hl.dsp.workspace.toggle_special("' + name + '")'))
   }
+  function editorAnchorFor(key) {
+    if (root.isScratchpadTarget(key)) return root.scratchpadVisible ? scratchpadChip : root
+    var index = root.visibleIds.indexOf(Number(key))
+    return index >= 0 ? workspaceChips.itemAt(index) || root : root
+  }
   function openEditor(key, anchor) {
     if (!root.validTarget(key)) return
     root.editedTargetKey = String(key)
     root.editorPreviewColor = root.colorFor(key)
     editorPickerPopup.close()
     root.editorPage = "workspace"
-    root.menuAnchor = anchor || root
+    root.menuAnchor = anchor || root.editorAnchorFor(key)
     root.editorOpen = true
     editorFocusRetry.restart()
     Qt.callLater(function() { workspaceEditor.resetCursor() })
   }
-  function toggleEditorFor(key, anchor) {
+  function toggleEditorFor(key) {
     key = String(key)
     if (!root.validTarget(key)) return
     if (root.editorOpen && root.editedTargetKey === key) {
       root.close()
       return
     }
-    root.openEditor(key, anchor)
+    root.openEditor(key)
   }
-  function open() { root.openEditor(root.scratchpadOpen ? root.scratchpadKey : (root.validId(root.activeId) ? String(root.activeId) : "1"), root) }
+  function open() { root.openEditor(root.scratchpadOpen ? root.scratchpadKey : (root.validId(root.activeId) ? String(root.activeId) : "1")) }
   function close() { editorPickerPopup.close(); root.editorOpen = false; root.editorPage = "workspace" }
   function toggle() { root.editorOpen ? root.close() : root.open() }
   function openPicker(id) {
-    root.openEditor(id, root)
+    root.openEditor(id)
     Qt.callLater(function() { root.showPicker() })
   }
   function showPicker() {
@@ -785,10 +790,10 @@ BarWidget {
     function open(): void { root.open() }
     function close(): void { root.close() }
     function toggle(): void { root.toggle() }
-    function workspace(id: int): void { root.toggleEditorFor(String(id), root) }
-    function scratchpad(): void { root.toggleEditorFor(root.scratchpadKey, root) }
+    function workspace(id: int): void { root.toggleEditorFor(String(id)) }
+    function scratchpad(): void { root.toggleEditorFor(root.scratchpadKey) }
     function picker(id: int): void { root.openPicker(String(id)) }
-    function layouts(id: int): void { root.openEditor(String(id), root); root.openTemplateEditor(String(id), "") }
+    function layouts(id: int): void { root.openEditor(String(id)); root.openTemplateEditor(String(id), "") }
     function launch(id: int, templateId: string): void { root.launchTemplate(String(id), templateId) }
   }
 
@@ -980,6 +985,7 @@ BarWidget {
       rowSpacing: Style.spaceReal(4)
 
       Repeater {
+        id: workspaceChips
         model: root.visibleIds
         WorkspaceChip {
           required property int modelData
@@ -988,6 +994,7 @@ BarWidget {
       }
 
       WorkspaceChip {
+        id: scratchpadChip
         visible: root.scratchpadVisible
         workspaceKey: root.scratchpadKey
         Layout.leftMargin: root.vertical ? 0 : Style.spaceReal(6)
