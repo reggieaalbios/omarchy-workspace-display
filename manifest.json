@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.reggieaalbios.workspace-display",
   "name": "Workspace Display",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "author": "Reggie Al-Bios",
   "license": "MIT",
   "description": "Workspace styling with saved layouts, manual app launch, and login auto-launch",

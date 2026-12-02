@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1
+
+- Fixed theme colours on Qt 6.12 by explicitly using the Omarchy palette.
+- Refreshed the README preview with the focused-window outline, Scratchpad
+  Auto-launch settings, and Dwindle layout editor.
+
 ## v0.4.0
 
 ### Added
@@ -19,7 +25,6 @@
 
 ### Fixed
 
-- Theme colours use the Omarchy palette on Qt 6.12.
 - Scratchpad settings can open from the Scratchpad tile. Keyboard shortcuts
   anchor the editor to the requested tile when it is visible, matching
   right-click.
