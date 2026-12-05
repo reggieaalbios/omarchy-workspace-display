@@ -54,9 +54,11 @@ pseudotiled defaults cannot bypass the saved arrangement. These overrides apply
 only to the exact windows created by that launch. Custom commands retain their
 defined behavior.
 
-Launches are serialized and wait for each new window before continuing. When an
-application does not produce a matching window before the timeout, the plugin
-continues with the remaining applications and reports the missing entry.
+Launches are serialized. Workspace Display can arrange a new window when its
+process belongs to the launch it started. If an application reuses a process
+outside that launch, the plugin leaves the window alone. If no matching window
+appears before the timeout, the plugin continues with the remaining applications
+and reports the missing entry.
 
 ## Keybindings
 

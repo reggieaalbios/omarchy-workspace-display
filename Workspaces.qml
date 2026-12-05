@@ -42,6 +42,7 @@ BarWidget {
   property var launchSeenAddresses: ({})
   property var launchMissing: []
   property var launchBeforeAddresses: ({})
+  property string launchScope: ""
   property int launchWorkspaceWaitAttempts: 0
   property string launchPendingMoveAddress: ""
   property string launchPendingTileAddress: ""
@@ -174,6 +175,8 @@ BarWidget {
   Timer { id: launchPoll; interval: 140; repeat: true; onTriggered: root.checkLaunchWindow() }
   Timer { id: launchWindowTimeout; interval: 12000; onTriggered: root.markLaunchMissing() }
   Timer { id: launchEnforceTimer; interval: 160; repeat: true; onTriggered: root.reassertDesktopLaunchWindows() }
+
+  FileView { id: launchProcessGroup; blockLoading: true; blockAllReads: true; printErrors: false }
 
   function workspaceById(id) {
     var values = Hyprland.workspaces.values
@@ -424,6 +427,16 @@ BarWidget {
     for (var id in root.launchAddresses) if (root.launchAddresses[id]) return root.launchAddresses[id]
     return ""
   }
+  function windowBelongsToScope(window, scope) {
+    var ipc = window && window.lastIpcObject
+    var pid = Number(ipc && ipc.pid)
+    if (!scope || !Number.isInteger(pid) || pid <= 0) return false
+
+    launchProcessGroup.path = "/proc/" + pid + "/cgroup"
+    launchProcessGroup.reload()
+    var group = launchProcessGroup.text().split("\n")[0]
+    return launchProcessGroup.loaded && group.indexOf("0::/") === 0 && group.slice(3).split("/").includes(scope)
+  }
   function findNewLaunchWindow(launcher) {
     var values = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
     var candidates = []
@@ -431,12 +444,12 @@ BarWidget {
     for (var i = 0; i < values.length; i++) {
       var address = root.windowAddress(values[i])
       if (!address || root.launchBeforeAddresses[address] || root.launchSeenAddresses[address]) continue
+      if (!root.windowBelongsToScope(values[i], root.launchScope)) continue
       candidates.push(values[i])
       if (!isCommand && root.windowMatchesApp(values[i], launcher && launcher.appId)) return values[i]
     }
-    // Some desktop files intentionally launch a generic terminal class (for
-    // example TUI.float), so StartupWMClass cannot identify them. Launches are
-    // serialized; when exactly one window appeared, it is the safe fallback.
+    // A custom command or a desktop entry with a generic window class can
+    // still be identified if it produces exactly one window in its own scope.
     return candidates.length === 1 ? candidates[0] : null
   }
   function enforceDesktopAddresses(addresses) {
@@ -470,15 +483,21 @@ BarWidget {
   function rememberDesktopLaunchWindow(step, address) {
     if (String(step && step.launcher && step.launcher.launcherType) === "command" || !address) return
     var addresses = {}
-    for (var known in root.launchDesktopAddresses) addresses[known] = true
-    addresses[address] = true
+    for (var known in root.launchDesktopAddresses) addresses[known] = root.launchDesktopAddresses[known]
+    addresses[address] = root.launchScope
     root.launchDesktopAddresses = addresses
     root.launchEnforcePassesRemaining = 10
     launchEnforceTimer.restart()
   }
   function reassertDesktopLaunchWindows() {
     if (root.launchEnforcePassesRemaining <= 0) { launchEnforceTimer.stop(); return }
-    root.enforceDesktopAddresses(root.launchDesktopAddresses)
+    var addresses = {}, values = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
+    for (var i = 0; i < values.length; i++) {
+      var address = root.windowAddress(values[i])
+      var scope = root.launchDesktopAddresses[address]
+      if (scope && root.windowBelongsToScope(values[i], scope)) addresses[address] = true
+    }
+    root.enforceDesktopAddresses(addresses)
     root.launchEnforcePassesRemaining--
     if (root.launchEnforcePassesRemaining <= 0) launchEnforceTimer.stop()
   }
@@ -571,10 +590,13 @@ BarWidget {
       Hyprland.dispatch('hl.dsp.layout("preselect ' + (step.direction === "bottom" ? "d" : "r") + '")')
     }
     root.launchBeforeAddresses = root.allWindowAddresses()
+    root.launchScope = "app-workspace-display-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + ".scope"
+    var command = ["uwsm-app", "-t", "scope", "-u", root.launchScope, "--"]
     if (String(step.launcher && step.launcher.launcherType) === "command")
-      Quickshell.execDetached(["uwsm-app", "--", "sh", "-lc", String(step.launcher.command || "")])
+      command.push("sh", "-lc", String(step.launcher.command || ""))
     else
-      Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", String(step.launcher && step.launcher.appId) + ".desktop"])
+      command.push("gtk-launch", String(step.launcher && step.launcher.appId) + ".desktop")
+    Quickshell.execDetached(command)
     launchWindowTimeout.restart()
     launchPoll.restart()
   }

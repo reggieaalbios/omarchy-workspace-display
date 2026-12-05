@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.2
+
+- Saved layouts verify that a window came from the launch before moving or
+  arranging it. Unrelated windows keep their workspace and window state.
+- If an application opens its window through an existing process, the layout
+  may report the app as missing and continue with the remaining steps.
+
 ## v0.4.1
 
 - Fixed theme colours on Qt 6.12 by explicitly using the Omarchy palette.

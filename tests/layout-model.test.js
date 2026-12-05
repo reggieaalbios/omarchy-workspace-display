@@ -215,7 +215,6 @@ test('uses structured window selectors and confirms the launch workspace', () =>
 test('desktop-entry launches override per-app window state without changing commands', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'Workspaces.qml'), 'utf8')
   assert.match(source, /function enforceDesktopLaunchWindow\(step, address\)/)
-  assert.match(source, /return candidates\.length === 1 \? candidates\[0\] : null/)
   assert.match(source, /launcherType\) === "command"\) return/)
   assert.match(source, /dispatch hl\.dsp\.window\.fullscreen\(\{ mode = "fullscreen", action = "unset"/)
   assert.match(source, /dispatch hl\.dsp\.window\.fullscreen\(\{ mode = "maximized", action = "unset"/)
@@ -226,7 +225,6 @@ test('desktop-entry launches override per-app window state without changing comm
   assert.match(source, /function rememberDesktopLaunchWindow\(step, address\)/)
   assert.match(source, /launchEnforcePassesRemaining = 10/)
   assert.match(source, /Timer \{ id: launchEnforceTimer; interval: 160; repeat: true/)
-  assert.match(source, /root\.enforceDesktopAddresses\(root\.launchDesktopAddresses\)/)
   assert.match(source, /root\.rememberDesktopLaunchWindow\(step, address\)/)
   assert.match(source, /launchPendingTileAddress !== address[\s\S]*root\.enforceDesktopLaunchWindow\(step, address\)[\s\S]*return/)
   assert.match(source, /root\.windowIsFloating\(window\)[\s\S]*root\.enforceDesktopLaunchWindow\(step, address\)[\s\S]*return/)
