@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- Prevent saved layouts from running custom shell commands at login. Layouts
+  containing custom commands can still be launched manually.
+
 ## v0.4.2
 
 - Saved layouts verify that a window came from the launch before moving or

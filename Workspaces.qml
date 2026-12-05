@@ -78,10 +78,15 @@ BarWidget {
   function displayNameFor(key) { var name = root.nameFor(key); return name !== "" ? name : root.targetFallbackLabel(key) }
   function colorFor(key) { return root.cleanColor(root.entry(key).color) }
   function templatesFor(key) { return LayoutModel.cleanTemplates(root.entry(key).templates) }
-  function autoLaunchTemplateIdFor(key) { return LayoutModel.cleanAutoLaunchTemplateId(root.entry(key).autoLaunchTemplateId, root.templatesFor(key)) }
+  function autoLaunchTemplateIdFor(key) {
+    var template = root.templateById(key, root.entry(key).autoLaunchTemplateId || "")
+    return template && !LayoutModel.hasCustomCommands(template) ? template.id : ""
+  }
   function autoLaunchOptionsFor(key) {
     var options = [{ value: "", label: "Off" }], templates = root.templatesFor(key)
-    for (var i = 0; i < templates.length; i++) options.push({ value: templates[i].id, label: templates[i].name })
+    for (var i = 0; i < templates.length; i++)
+      if (!LayoutModel.hasCustomCommands(templates[i]))
+        options.push({ value: templates[i].id, label: templates[i].name })
     return options
   }
   function templateAppCount(template) { return LayoutModel.templateLauncherIds(template).filter(function(id) { return id !== "" }).length }
@@ -331,6 +336,11 @@ BarWidget {
       Qt.callLater(function() { root.startNextLoginLaunch() })
       return
     }
+    if (LayoutModel.hasCustomCommands(root.templateById(target, item.templateId))) {
+      root.addLoginQueueProblem(label + " skipped (custom commands require manual launch)")
+      Qt.callLater(function() { root.startNextLoginLaunch() })
+      return
+    }
     if (!root.beginLayoutLaunch(target, item.templateId, true)) {
       root.addLoginQueueProblem(label + " failed (preset unavailable)")
       Qt.callLater(function() { root.startNextLoginLaunch() })
@@ -577,6 +587,11 @@ BarWidget {
     }
     if (!root.targetIsFocused(root.launchTargetKey)) { root.waitForLaunchWorkspace(); return }
     var step = root.launchSteps[root.launchIndex]
+    var isCommand = String(step.launcher && step.launcher.launcherType) === "command"
+    if (root.launchIsAutomatic && isCommand) {
+      root.cancelLaunch("Custom commands require manual launch.")
+      return
+    }
     var workspace = root.workspaceForTarget(root.launchTargetKey)
     var ipc = workspace ? workspace.lastIpcObject : null
     var layout = String(ipc && ipc.tiledLayout || "dwindle")
@@ -592,10 +607,10 @@ BarWidget {
     root.launchBeforeAddresses = root.allWindowAddresses()
     root.launchScope = "app-workspace-display-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + ".scope"
     var command = ["uwsm-app", "-t", "scope", "-u", root.launchScope, "--"]
-    if (String(step.launcher && step.launcher.launcherType) === "command")
+    if (isCommand)
       command.push("sh", "-lc", String(step.launcher.command || ""))
     else
-      command.push("gtk-launch", String(step.launcher && step.launcher.appId) + ".desktop")
+      command.push("gtk-launch", "--", String(step.launcher && step.launcher.appId) + ".desktop")
     Quickshell.execDetached(command)
     launchWindowTimeout.restart()
     launchPoll.restart()

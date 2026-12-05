@@ -2,7 +2,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const vm = require('node:vm')
 const queue = require('../AutoLaunchQueue.js')
+const model = require('../LayoutModel.js')
 const source = fs.readFileSync(path.join(__dirname, '..', 'Workspaces.qml'), 'utf8')
 
 function preset(id) { return { id, name: id } }
@@ -83,4 +85,74 @@ test('focus advances only when a workspace actually begins and reports once', ()
   assert.match(source, /root\.beginLayoutLaunch\(target, item\.templateId, true\)/)
   assert.match(source, /function waitForLaunchWorkspace\(\) \{[\s\S]*root\.focusTarget\(root\.launchTargetKey\)/)
   assert.match(source, /function finishLoginQueue\(\) \{[\s\S]*AutoLaunchQueue\.problemMessage[\s\S]*omarchy-shell", "osd", "show"/)
+})
+
+function qmlMethod(name, context) {
+  const [method] = source.match(new RegExp(`^  function ${name}\\([^\\n]+\\n[\\s\\S]*?^  }`, 'm'))
+  return vm.runInNewContext(`(${method})`, context)
+}
+
+const desktop = { launcherType: 'desktop', appId: 'editor' }
+const command = { launcherType: 'command', command: 'printf example' }
+
+test('copied or edited layouts containing commands are skipped at login in both layout types', () => {
+  const templates = {
+    mixed: { id: 'mixed', layoutType: 'dwindle', tree: { type: 'split', first: desktop, second: command } },
+    apps: { id: 'apps', layoutType: 'scrolling', items: [desktop] },
+    commands: { id: 'commands', layoutType: 'scrolling', items: [command] }
+  }
+  const metadata = {
+    1: { autoLaunchTemplateId: 'mixed', templates: [templates.mixed] },
+    2: { autoLaunchTemplateId: 'apps', templates: [templates.apps] }
+  }
+  const scratchpad = { autoLaunchTemplateId: 'commands', templates: [templates.commands] }
+  const started = []
+  const skipped = []
+  const root = {
+    loginQueue: queue.snapshot(metadata, scratchpad),
+    loginQueueActive: true,
+    loginQueueIndex: 0,
+    scratchpadKey: 'scratchpad',
+    occupied: () => false,
+    templateById: (_, id) => templates[id],
+    addLoginQueueProblem: problem => skipped.push(problem),
+    beginLayoutLaunch: (key, id) => { started.push([key, id]); return true },
+    finishLoginQueue() { this.loginQueueActive = false }
+  }
+  root.startNextLoginLaunch = qmlMethod('startNextLoginLaunch', {
+    root, AutoLaunchQueue: queue, LayoutModel: model, Qt: { callLater: action => action() }
+  })
+  while (root.loginQueueActive) root.startNextLoginLaunch()
+  assert.deepEqual(started, [['2', 'apps']])
+  assert.deepEqual(skipped, [
+    'workspace 1 skipped (custom commands require manual launch)',
+    'Scratchpad skipped (custom commands require manual launch)'
+  ])
+})
+
+test('dispatch blocks a custom command during an automatic launch and permits manual launch', () => {
+  const launched = []
+  const cancelled = []
+  const root = {
+    launchActive: true,
+    launchIndex: 0,
+    launchSteps: [{ launcher: command, seed: true }],
+    launchLayoutType: 'dwindle',
+    launchIsAutomatic: true,
+    occupied: () => false,
+    targetIsFocused: () => true,
+    workspaceForTarget: () => null,
+    allWindowAddresses: () => ({}),
+    cancelLaunch: reason => cancelled.push(reason)
+  }
+  const runNext = qmlMethod('runNextLaunchStep', {
+    root, Quickshell: { execDetached: args => launched.push(Array.from(args)) },
+    launchWindowTimeout: { restart() {} }, launchPoll: { restart() {} }
+  })
+  runNext()
+  assert.deepEqual(launched, [])
+  assert.deepEqual(cancelled, ['Custom commands require manual launch.'])
+  root.launchIsAutomatic = false
+  runNext()
+  assert.deepEqual(launched[0].slice(-3), ['sh', '-lc', command.command])
 })

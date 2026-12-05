@@ -43,7 +43,11 @@ omarchy plugin remove io.github.reggieaalbios.workspace-display
 
 Login auto-launch runs once per Hyprland session. Occupied targets are left
 untouched while the queue continues, successful runs remain silent, and skipped
-or failed entries are reported together after the queue finishes.
+or failed entries are reported together after the queue finishes. Login
+auto-launch is available for layouts made entirely of installed desktop apps.
+Saved layouts containing a custom command can still be launched manually.
+Any previously configured login selection containing a command is skipped
+and reported when the login queue runs.
 
 Applications are selected from Quickshell's desktop-entry catalogue and launch
 through Omarchy's UWSM-safe `uwsm-app` route. Each pane can use an installed

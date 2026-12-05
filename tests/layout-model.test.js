@@ -391,8 +391,7 @@ test('target auto-launch uses the themed dropdown and persists changes immediate
   assert.match(source, /text: "AUTO-LAUNCH AT LOGIN"/)
   assert.match(source, /Column \{\s+width: parent\.width\s+spacing: Style\.space\(6\)\s+Row \{[\s\S]*text: "LAUNCH LAYOUTS"[\s\S]*text: "AUTO-LAUNCH AT LOGIN"/)
   assert.match(source, /required property string targetKey/)
-  assert.match(source, /function autoLaunchOptions\(\) \{[\s\S]*\{ value: "", label: "Off" \}[\s\S]*templatesFor\(root\.targetKey\)/)
-  assert.match(source, /WorkspaceDropdown \{[\s\S]*id: autoLaunchDropdown[\s\S]*value: root\.host\.autoLaunchTemplateIdFor\(root\.targetKey\)[\s\S]*options: root\.autoLaunchOptions\(\)/)
+  assert.match(source, /WorkspaceDropdown \{[\s\S]*id: autoLaunchDropdown[\s\S]*value: root\.host\.autoLaunchTemplateIdFor\(root\.targetKey\)[\s\S]*options: root\.host\.autoLaunchOptionsFor\(root\.targetKey\)/)
   assert.match(source, /onChanged: function\(templateId\) \{\s*root\.host\.setAutoLaunchTemplateId\(root\.targetKey, templateId\)\s*\}/)
 
   const heading = source.indexOf('text: "AUTO-LAUNCH AT LOGIN"')

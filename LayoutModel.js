@@ -308,6 +308,10 @@ function templateLauncherIds(template) {
   return clean && clean.layoutType === "scrolling" ? scrollingIds(clean.items) : leafIds(clean && clean.tree, [])
 }
 
+function hasCustomCommands(template) {
+  return templateLauncherIds(template).some(function(id) { return id.indexOf("command:") === 0 })
+}
+
 function buildTemplateSteps(template) {
   var clean = cleanTemplate(template, "launch")
   if (!clean) return []
@@ -342,6 +346,7 @@ if (typeof module !== "undefined") module.exports = {
   cleanTemplates: cleanTemplates,
   cleanAutoLaunchTemplateId: cleanAutoLaunchTemplateId,
   templateLauncherIds: templateLauncherIds,
+  hasCustomCommands: hasCustomCommands,
   nodeAtPath: nodeAtPath,
   replaceAtPath: replaceAtPath,
   setLeafApp: setLeafApp,

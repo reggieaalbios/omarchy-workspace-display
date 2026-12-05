@@ -94,13 +94,6 @@ Column {
   function moveDropdownCursor(delta) { autoLaunchDropdown.moveCursor(delta) }
   function activateDropdownCursor() { autoLaunchDropdown.activateCursor() }
   function closeDropdown() { autoLaunchDropdown.close() }
-  function autoLaunchOptions() {
-    var options = [{ value: "", label: "Off" }]
-    var templates = root.host.templatesFor(root.targetKey)
-    for (var i = 0; i < templates.length; i++)
-      options.push({ value: templates[i].id, label: templates[i].name })
-    return options
-  }
   Text {
     width: parent.width
     text: root.host.targetLabel(root.targetKey)
@@ -243,7 +236,7 @@ Column {
     width: parent.width
     showLabel: false
     value: root.host.autoLaunchTemplateIdFor(root.targetKey)
-    options: root.autoLaunchOptions()
+    options: root.host.autoLaunchOptionsFor(root.targetKey)
     foreground: root.host.foreground
     fontFamily: root.host.bar ? root.host.bar.fontFamily : Style.font.family
     hasCursor: root.cursorActive && root.focusSection === "auto-launch"
@@ -251,6 +244,16 @@ Column {
     onChanged: function(templateId) {
       root.host.setAutoLaunchTemplateId(root.targetKey, templateId)
     }
+  }
+
+  Text {
+    width: parent.width
+    text: "Layouts with custom commands can only be launched manually."
+    color: root.host.foreground
+    opacity: 0.75
+    font.family: root.host.bar ? root.host.bar.fontFamily : Style.font.family
+    font.pixelSize: Style.font.caption
+    wrapMode: Text.WordWrap
   }
 
   Repeater {
