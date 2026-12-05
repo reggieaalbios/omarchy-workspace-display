@@ -49,6 +49,12 @@ Saved layouts containing a custom command can still be launched manually.
 Any previously configured login selection containing a command is skipped
 and reported when the login queue runs.
 
+Workspace Display accepts settings files up to 1 MiB, with up to 64 saved
+numbered workspaces plus Scratchpad and 12 layouts per workspace or Scratchpad.
+If a restored file exceeds a limit, the plugin keeps the last valid settings
+in memory and leaves the saved file available for correction. Login auto-launch
+stops after 24 app launch attempts or 90 seconds, whichever comes first.
+
 Applications are selected from Quickshell's desktop-entry catalogue and launch
 through Omarchy's UWSM-safe `uwsm-app` route. Each pane can use an installed
 desktop entry through `gtk-launch` or an explicit custom command through

@@ -58,6 +58,12 @@ BarWidget {
   readonly property string scratchpadLabel: root.setting("scratchpadLabel", "S")
   readonly property string scratchpadKey: "scratchpad"
   readonly property string storePath: Quickshell.env("HOME") + "/.config/omarchy/workspace-manager.json"
+  readonly property int maxSettingsBytes: 1024 * 1024
+  readonly property int maxSavedWorkspaces: 64
+  readonly property int maxLoginLaunches: 24
+  property int loginLaunchesRemaining: 0
+  property bool settingsWritable: false
+  property string settingsError: ""
   readonly property color foreground: root.bar ? root.bar.barForeground : Commons.Color.foreground
   readonly property color background: root.bar ? root.bar.background : Commons.Color.background
 
@@ -112,49 +118,95 @@ BarWidget {
     if (item.autoLaunchTemplateId === "") delete item.autoLaunchTemplateId
     return item
   }
-  function writeMetadata() { storeFile.setText(JSON.stringify({ version: 5, workspaces: root.metadata, scratchpad: root.scratchpadMetadata }, null, 2) + "\n") }
+  function reportSettingsError(message) {
+    if (root.settingsError === message) return
+    root.settingsError = message
+    Quickshell.execDetached(["omarchy-shell", "osd", "show", JSON.stringify({ icon: "⚠", message: message, duration: 5000 })])
+  }
   function updateEntry(key, patch) {
-    if (!root.validTarget(key)) return
+    if (!root.validTarget(key) || !root.settingsWritable) return false
     var next = root.copyMap(), old = root.entry(key), item = {}
     for (var k in old) item[k] = old[k]
     for (var p in patch) item[p] = patch[p]
     item = root.cleanEntry(item)
-    if (root.isScratchpadTarget(key)) root.scratchpadMetadata = item
+    var scratchpad = root.scratchpadMetadata
+    if (root.isScratchpadTarget(key)) scratchpad = item
     else if (Object.keys(item).length === 0) delete next[String(Number(key))]
     else next[String(Number(key))] = item
+    var payload = JSON.stringify({ version: 5, workspaces: next, scratchpad: scratchpad }, null, 2) + "\n"
+    if (Object.keys(next).length > root.maxSavedWorkspaces
+        || encodeURIComponent(payload).replace(/%[0-9a-f]{2}/gi, "x").length > root.maxSettingsBytes) {
+      root.reportSettingsError("Workspace settings exceed the save limit.")
+      return false
+    }
+    storeFile.setText(payload)
     root.metadata = next
-    root.writeMetadata()
+    root.scratchpadMetadata = scratchpad
     root.revision++
+    return true
   }
   function setStyle(key, value) { root.updateEntry(key, { style: value }) }
   function setName(key, value) { root.updateEntry(key, { name: value }) }
   function setColor(key, value) { root.updateEntry(key, { color: value }) }
-  function setTemplates(key, value) { root.updateEntry(key, { templates: value }) }
+  function setTemplates(key, value) { return root.updateEntry(key, { templates: value }) }
   function setAutoLaunchTemplateId(key, value) { root.updateEntry(key, { autoLaunchTemplateId: value }) }
   function loadMetadata(payload) {
     try {
       var parsed = JSON.parse(payload || "{}"), source = parsed && parsed.workspaces ? parsed.workspaces : {}, next = {}
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)
+          || typeof source !== "object" || Array.isArray(source))
+        throw new Error("Workspace settings must contain a JSON object.")
+      if (Object.keys(source).length > root.maxSavedWorkspaces
+          || LayoutModel.exceedsTemplateLimit(parsed && parsed.scratchpad && parsed.scratchpad.templates))
+        throw new Error("Workspace settings exceed the workspace or layout limit.")
       for (var key in source) {
         var id = parseInt(key, 10), item = source[key]
         if (!root.validId(id) || !item || typeof item !== "object") continue
+        if (LayoutModel.exceedsTemplateLimit(item.templates))
+          throw new Error("Workspace settings exceed the layout limit.")
         var clean = root.cleanEntry(item)
         if (Object.keys(clean).length) next[String(id)] = clean
       }
+      var scratchpad = root.cleanEntry(parsed.scratchpad)
       root.metadata = next
-      root.scratchpadMetadata = root.cleanEntry(parsed && parsed.scratchpad)
+      root.scratchpadMetadata = scratchpad
+      root.settingsWritable = true
+      root.settingsError = ""
       root.revision++
       root.claimLoginAutoLaunch()
-    } catch (e) { /* preserve the last good in-memory map during a partial write */ }
+    } catch (e) {
+      root.settingsWritable = false
+      root.reportSettingsError(e instanceof SyntaxError ? "Workspace settings contain invalid JSON." : e.message)
+    }
   }
 
   FileView {
     id: storeFile
     path: root.storePath
-    watchChanges: true
+    preload: false
     atomicWrites: true
     printErrors: false
-    onLoaded: root.loadMetadata(text())
-    onFileChanged: reload()
+  }
+
+  Process {
+    command: ["python3", decodeURIComponent(Qt.resolvedUrl("watch-settings.py").toString().replace(/^(qs|file):\/\//, "")),
+              root.storePath, String(root.maxSettingsBytes)]
+    running: true
+    stdout: SplitParser {
+      onRead: function(line) {
+        var response = JSON.parse(line)
+        if (response.error) {
+          root.settingsWritable = false
+          root.reportSettingsError(response.error)
+        } else {
+          root.loadMetadata(response.settings)
+        }
+      }
+    }
+    onExited: {
+      root.settingsWritable = false
+      root.reportSettingsError("Workspace settings watcher stopped.")
+    }
   }
 
   // mkdir is the atomic once-per-compositor-session claim.  The directory is
@@ -169,12 +221,15 @@ BarWidget {
       root.loginQueueIndex = 0
       root.loginQueueProblems = []
       if (root.loginQueue.length) {
+        root.loginLaunchesRemaining = root.maxLoginLaunches
         root.loginQueueActive = true
+        loginQueueDeadline.restart()
         root.startNextLoginLaunch()
       }
     }
   }
 
+  Timer { id: loginQueueDeadline; interval: 90000; onTriggered: root.stopLoginQueue("Login auto-launch reached its 90-second limit.") }
   Timer { id: launchWorkspaceWait; interval: 80; repeat: true; onTriggered: root.checkLaunchWorkspaceReady() }
   Timer { id: launchNextDelay; interval: 180; onTriggered: root.runNextLaunchStep() }
   Timer { id: launchPoll; interval: 140; repeat: true; onTriggered: root.checkLaunchWindow() }
@@ -295,7 +350,11 @@ BarWidget {
       if (list[i].id === clean.id) { list[i] = clean; replaced = true; break }
     }
     if (!replaced) list.push(clean)
-    root.setTemplates(key, list)
+    if (LayoutModel.exceedsTemplateLimit(list)) {
+      root.reportSettingsError("Save up to 12 layouts per workspace or Scratchpad.")
+      return
+    }
+    if (!root.setTemplates(key, list)) return
     root.editorPage = "workspace"
   }
   function removeTemplate(key, templateId) {
@@ -328,6 +387,10 @@ BarWidget {
       root.finishLoginQueue()
       return
     }
+    if (root.loginLaunchesRemaining <= 0) {
+      root.stopLoginQueue("Login auto-launch reached its 24-app limit.")
+      return
+    }
     var item = root.loginQueue[root.loginQueueIndex++]
     var target = item.targetKind === "scratchpad" ? root.scratchpadKey : String(item.workspaceId)
     var label = AutoLaunchQueue.targetLabel(item)
@@ -348,11 +411,21 @@ BarWidget {
   }
 
   function finishLoginQueue() {
+    loginQueueDeadline.stop()
     root.loginQueueActive = false
     root.launchIsAutomatic = false
     var message = AutoLaunchQueue.problemMessage(root.loginQueueProblems)
     if (message)
       Quickshell.execDetached(["omarchy-shell", "osd", "show", JSON.stringify({ icon: "⚠", message: message, duration: 5000 })])
+  }
+  function stopLoginQueue(message) {
+    root.loginQueueIndex = root.loginQueue.length
+    if (root.launchActive) {
+      root.cancelLaunch(message)
+    } else {
+      root.addLoginQueueProblem(message)
+      root.finishLoginQueue()
+    }
   }
   function desktopEntry(appId) {
     try { return DesktopEntries.byId(String(appId || "").replace(/\.desktop$/, "")) }
@@ -592,6 +665,10 @@ BarWidget {
       root.cancelLaunch("Custom commands require manual launch.")
       return
     }
+    if (root.launchIsAutomatic && root.loginLaunchesRemaining <= 0) {
+      root.stopLoginQueue("Login auto-launch reached its 24-app limit.")
+      return
+    }
     var workspace = root.workspaceForTarget(root.launchTargetKey)
     var ipc = workspace ? workspace.lastIpcObject : null
     var layout = String(ipc && ipc.tiledLayout || "dwindle")
@@ -611,6 +688,7 @@ BarWidget {
       command.push("sh", "-lc", String(step.launcher.command || ""))
     else
       command.push("gtk-launch", "--", String(step.launcher && step.launcher.appId) + ".desktop")
+    if (root.launchIsAutomatic) root.loginLaunchesRemaining--
     Quickshell.execDetached(command)
     launchWindowTimeout.restart()
     launchPoll.restart()

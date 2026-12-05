@@ -1,7 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 const vm = require('node:vm')
 const queue = require('../AutoLaunchQueue.js')
 const model = require('../LayoutModel.js')
@@ -155,4 +157,81 @@ test('dispatch blocks a custom command during an automatic launch and permits ma
   root.launchIsAutomatic = false
   runNext()
   assert.deepEqual(launched[0].slice(-3), ['sh', '-lc', command.command])
+})
+
+test('rejects oversized settings and non-regular files before parsing them', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-display-settings-'))
+  try {
+    const fixture = path.join(temp, 'settings.json')
+    const reader = path.join(__dirname, '..', 'watch-settings.py')
+    const read = file => JSON.parse(execFileSync('python3', ['-B', '-c', [
+      'import json, runpy, sys',
+      'print(json.dumps(runpy.run_path(sys.argv[1])["read_settings"](sys.argv[2], 16)))'
+    ].join('\n'), reader, file], { encoding: 'utf8', timeout: 3000 }))
+    const contents = '{"name":"éé"}'
+    fs.writeFileSync(fixture, contents)
+    assert.deepEqual(read(fixture), { settings: contents })
+    fs.truncateSync(fixture, 17)
+    assert.match(read(fixture).error, /exceed/)
+    const fifo = path.join(temp, 'pipe')
+    execFileSync('mkfifo', [fifo])
+    assert.match(read(fifo).error, /regular file/)
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
+  }
+})
+
+test('keeps the last valid settings when restored workspace or layout counts exceed the limits', () => {
+  const problems = []
+  const root = {
+    maxSavedWorkspaces: 64,
+    validId: id => Number.isInteger(id) && id > 0,
+    cleanEntry: entry => entry || {},
+    revision: 0,
+    claimLoginAutoLaunch() {},
+    reportSettingsError: problem => problems.push(problem)
+  }
+  const load = qmlMethod('loadMetadata', { root, LayoutModel: model })
+  const workspaces = Object.fromEntries(Array.from({ length: 64 }, (_, i) => [i + 1, { name: 'saved' }]))
+  load(JSON.stringify({ workspaces }))
+  assert.equal(root.settingsWritable, true)
+  const previous = root.metadata
+  load(JSON.stringify({ workspaces: { ...workspaces, 65: { name: 'extra' } } }))
+  assert.equal(root.settingsWritable, false)
+  assert.equal(root.metadata, previous)
+  const templates = Array.from({ length: 13 }, (_, i) => ({ id: String(i) }))
+  load(JSON.stringify({ workspaces, scratchpad: { templates } }))
+  assert.equal(root.metadata, previous)
+  assert.equal(problems.length, 2)
+})
+
+test('shares the login app budget across layouts and keeps manual launches available', () => {
+  const spawned = []
+  const stopped = []
+  const root = {
+    launchActive: true,
+    launchIndex: 0,
+    launchSteps: [{ launcher: desktop, seed: true }],
+    launchLayoutType: 'dwindle',
+    launchIsAutomatic: true,
+    loginLaunchesRemaining: 1,
+    occupied: () => false,
+    targetIsFocused: () => true,
+    workspaceForTarget: () => null,
+    allWindowAddresses: () => ({}),
+    stopLoginQueue: message => stopped.push(message)
+  }
+  const timer = { restart() {} }
+  const runNext = qmlMethod('runNextLaunchStep', {
+    root, Quickshell: { execDetached: args => spawned.push(Array.from(args)) },
+    launchWindowTimeout: timer, launchPoll: timer
+  })
+  runNext()
+  assert.equal(root.loginLaunchesRemaining, 0)
+  runNext()
+  assert.equal(spawned.length, 1)
+  assert.match(stopped[0], /24-app limit/)
+  root.launchIsAutomatic = false
+  runNext()
+  assert.equal(spawned.length, 2)
 })

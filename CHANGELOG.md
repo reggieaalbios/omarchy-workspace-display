@@ -4,6 +4,8 @@
 
 ### Bug Fixes
 
+- Bound settings reads and the number of saved workspaces and layouts. Cap
+  login auto-launch at 24 app attempts or 90 seconds.
 - Prevent saved layouts from running custom shell commands at login. Layouts
   containing custom commands can still be launched manually.
 

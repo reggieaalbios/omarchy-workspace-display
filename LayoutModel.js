@@ -6,6 +6,12 @@ function listLike(value) {
   return value && typeof value !== "string" && typeof value.length === "number" ? value : []
 }
 
+var maxTemplatesPerTarget = 12
+
+function exceedsTemplateLimit(value) {
+  return listLike(value).length > maxTemplatesPerTarget
+}
+
 function clampRatio(value) {
   var number = Number(value)
   if (!isFinite(number)) number = 1.0
@@ -118,7 +124,7 @@ function cleanTemplate(template, fallbackId) {
 function cleanTemplates(value) {
   var source = listLike(value)
   var out = [], ids = {}
-  for (var i = 0; i < source.length; i++) {
+  for (var i = 0; i < source.length && i < maxTemplatesPerTarget; i++) {
     var item = cleanTemplate(source[i], "layout-" + (i + 1))
     if (!item || ids[item.id]) continue
     ids[item.id] = true
@@ -332,6 +338,8 @@ function buildTemplateSteps(template) {
 }
 
 if (typeof module !== "undefined") module.exports = {
+  maxTemplatesPerTarget: maxTemplatesPerTarget,
+  exceedsTemplateLimit: exceedsTemplateLimit,
   clone: clone,
   clampRatio: clampRatio,
   clampColumnWidth: clampColumnWidth,

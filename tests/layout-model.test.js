@@ -119,7 +119,7 @@ test('metadata loader remains compatible with version 1 through 4 files', () => 
     const parsed = JSON.parse(payload)
     assert.equal(model.cleanTemplates(parsed.workspaces['3'].templates)[0].id, 'legacy')
   }
-  assert.match(source, /JSON\.stringify\(\{ version: 5, workspaces: root\.metadata, scratchpad: root\.scratchpadMetadata \}/)
+  assert.match(source, /JSON\.stringify\(\{ version: 5, workspaces: next, scratchpad: scratchpad \}/)
   assert.doesNotMatch(source, /parsed\.version\s*[!=]==?\s*5/)
 })
 
@@ -130,9 +130,9 @@ test('version 5 keeps Scratchpad metadata separate and cleans its selected layou
   assert.equal(model.cleanAutoLaunchTemplateId('missing', templates), '')
   assert.match(source, /property var scratchpadMetadata: \(\{\}\)/)
   assert.match(source, /function isScratchpadTarget\(key\) \{ return String\(key\) === root\.scratchpadKey \}/)
-  assert.match(source, /root\.scratchpadMetadata = root\.cleanEntry\(parsed && parsed\.scratchpad\)/)
-  assert.match(source, /if \(root\.isScratchpadTarget\(key\)\) root\.scratchpadMetadata = item/)
-  assert.match(source, /version: 5, workspaces: root\.metadata, scratchpad: root\.scratchpadMetadata/)
+  assert.match(source, /var scratchpad = root\.cleanEntry\(parsed\.scratchpad\)/)
+  assert.match(source, /if \(root\.isScratchpadTarget\(key\)\) scratchpad = item/)
+  assert.match(source, /root\.scratchpadMetadata = scratchpad/)
 })
 
 test('persistence exposes one immediate auto-launch selection per target', () => {
@@ -141,7 +141,7 @@ test('persistence exposes one immediate auto-launch selection per target', () =>
   assert.match(source, /function autoLaunchOptionsFor\(key\)[\s\S]*value: "", label: "Off"/)
   assert.match(source, /function setAutoLaunchTemplateId\(key, value\) \{ root\.updateEntry\(key, \{ autoLaunchTemplateId: value \}\) \}/)
   assert.match(source, /item\.autoLaunchTemplateId = LayoutModel\.cleanAutoLaunchTemplateId\(item\.autoLaunchTemplateId, item\.templates\)/)
-  assert.match(source, /root\.scratchpadMetadata = root\.cleanEntry\(parsed && parsed\.scratchpad\)[\s\S]*root\.claimLoginAutoLaunch\(\)/)
+  assert.match(source, /var scratchpad = root\.cleanEntry\(parsed\.scratchpad\)[\s\S]*root\.claimLoginAutoLaunch\(\)/)
 })
 
 test('cleans and edits scrolling columns without mutating the source', () => {
